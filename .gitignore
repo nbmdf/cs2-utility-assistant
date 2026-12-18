@@ -1,0 +1,14 @@
+# Python 虛擬環境與快取（別人用 requirements.txt 自己安裝）
+.venv/
+__pycache__/
+*.pyc
+
+# 資料庫：啟動時會從 data/utilities.json 自動重建
+# （以後想在網站上展示收藏與戰術組合，再把這行拿掉）
+data/cs2_utility.db
+
+# 個人設定：本機遊戲路徑、略過的紀錄
+data/settings.json
+
+# Streamlit 機密設定（目前沒用到，預防萬一）
+.streamlit/secrets.toml
