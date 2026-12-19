@@ -6,8 +6,12 @@
 這裡的像素是「目前使用的雷達圖本身」的像素，所以換了雷達圖就要重新校正。
 （遊戲 overview 檔的參數只適用於遊戲原始 1024×1024 雷達圖。）
 """
+import base64
+import io
 import json
 import math
+from functools import lru_cache
+from pathlib import Path
 
 import plotly.graph_objects as go
 
@@ -49,6 +53,24 @@ def radar_image(cfg):
         return None
     from PIL import Image
     return Image.open(path)
+
+
+@lru_cache(maxsize=4)
+def _encode_file(path, mtime_ns):
+    """把雷達圖壓成 WebP 的 data URI。mtime_ns 只用來在檔案更新後讓快取失效。"""
+    from PIL import Image
+    with Image.open(path) as im:
+        buf = io.BytesIO()
+        im.convert("RGB").save(buf, "WEBP", quality=85)
+    return "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def image_source(image):
+    """給 Plotly 的底圖。直接丟 PIL 圖片會每次重新轉成很大的 PNG，網站會變慢。"""
+    path = getattr(image, "filename", None)
+    if not path:
+        return image
+    return _encode_file(path, Path(path).stat().st_mtime_ns)
 
 
 def radar_size(image):
@@ -128,7 +150,7 @@ def build_figure(cfg, image, clusters, selected=None, selected_util=None, height
 
     if image is not None:
         fig.add_layout_image(dict(
-            source=image, xref="x", yref="y", x=0, y=0,
+            source=image_source(image), xref="x", yref="y", x=0, y=0,
             sizex=w, sizey=h, sizing="stretch", layer="below"))
     else:
         fig.add_annotation(x=w / 2, y=h / 2, showarrow=False,

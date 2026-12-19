@@ -16,6 +16,13 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
+## 在 Colab 執行
+
+用 Google Colab 開啟 `CS2_Utility_Assistant_Colab.ipynb`，由上往下依序執行。
+資料會自動存到雲端硬碟的 `CS2_Utility_Assistant` 資料夾，下次執行時自動讀回來。
+
+Colab 上的修改不會回到 GitHub 或自己的電腦；雲端硬碟已有資料時，也不會自動換成 GitHub 上的新道具，要在步驟 1-1 勾選「改用GitHub的資料」。
+
 ## 頁面
 
 - **雷達查詢**：雷達圖上會標出每個道具的落點。點一個落點，會用虛線連到各個投擲起點；再點一個起點，就能看到完整教學。左側可以依陣營、道具種類、關鍵字篩選。

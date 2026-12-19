@@ -12,6 +12,7 @@ ss.setdefault("radar_v", 0)       # 雷達圖元件版本：每處理一次點�
 
 
 def select(land=None, util=None):
+    # 按鈕用 on_click 呼叫，點一次只重畫一次（用 st.rerun 會重畫兩次）
     ss.sel_land, ss.sel_util = land, util
     ss.radar_v += 1
 
@@ -46,7 +47,7 @@ by_id = {u["id"]: u for u in utils}
 
 # ---------- 處理雷達上的點擊（在畫圖之前，才能馬上反映） ----------
 event = ss.get(f"radar-{ss.radar_v}")
-points =(event or {}).get("selection", {}).get("points", []) if event else []
+points = (event or {}).get("selection", {}).get("points", []) if event else []
 for p in points:
     cd = p.get("customdata")
     if isinstance(cd, list):
@@ -89,25 +90,20 @@ with map_col:
 with side_col:
     if ss.sel_util and ss.sel_util in by_id:
         u = by_id[ss.sel_util]
-        if st.button("← 返回", key="back-util"):
-            select(land=ss.sel_land)
-            st.rerun()
+        st.button("← 返回", key="back-util", on_click=select, kwargs={"land": ss.sel_land})
         utility_card(u, "radar", favorites=favorites, tactics=db.list_tactics(MAP_NAME),
                      compact=True, manage=True)
 
     elif selected:
-        if st.button("← 返回全部落點", key="back-land"):
-            select()
-            st.rerun()
+        st.button("← 返回全部落點", key="back-land", on_click=select)
         st.markdown(f"### {TYPE_ICON[selected['type']]} {selected['label']}")
         st.caption(f"{len(selected['items'])} 種丟法　·　點雷達上的起點，或下方清單查看教學")
         for it in selected["items"]:
             star = "★ " if it["id"] in favorites else ""
             badge = "✅" if it["verified"] else "⚠️"
             label = f"{star}{it['name']}　[{it['side']}] {it.get('throw_type') or ''} {badge}"
-            if st.button(label, key=f"pick-{it['id']}", width="stretch"):
-                select(land=selected["key"], util=it["id"])
-                st.rerun()
+            st.button(label, key=f"pick-{it['id']}", width="stretch",
+                      on_click=select, kwargs={"land": selected["key"], "util": it["id"]})
 
     else:
         st.markdown("### 選擇落點")
@@ -123,7 +119,5 @@ with side_col:
         with st.expander(f"尚未標示落點座標的道具（{len(missing)}）"):
             st.caption("這些道具沒有填「落點 getpos」，所以無法標在雷達上。")
             for it in missing:
-                if st.button(f"{TYPE_ICON[it['type']]} {it['name']}", key=f"miss-{it['id']}",
-                             width="stretch"):
-                    select(util=it["id"])
-                    st.rerun()
+                st.button(f"{TYPE_ICON[it['type']]} {it['name']}", key=f"miss-{it['id']}",
+                          width="stretch", on_click=select, kwargs={"util": it["id"]})
