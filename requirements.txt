@@ -2,3 +2,4 @@ streamlit>=1.40
 plotly>=5.20
 Pillow>=10
 streamlit-image-coordinates>=0.4
+google-genai>=3.12

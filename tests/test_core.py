@@ -1,4 +1,5 @@
 """簡單自我檢查：python -m tests.test_core（使用暫存資料庫，不動到正式資料）。"""
+import json
 import tempfile
 from pathlib import Path
 
@@ -167,7 +168,75 @@ def test_images():
         assert im.size == (320, 240)
 
 
+def test_coach():
+    from core import coach
+
+    def util(uid, side, name):
+        return {"id": uid, "side": side, "name": name, "type": "smoke", "area": "A 區"}
+
+    utils = [util("a", "T", "煙一"), util("b", "CT", "守方煙"), util("c", "T", "煙二")]
+    seen = {}
+
+    def answer(steps, **extra):
+        return json.dumps({"kind": "tactic", "title": "A 快攻", "area": "A 區", "answer": "先煙再進",
+                           "steps": steps, "missing": [], **extra})
+
+    def fake(api_key, model, prompt, schema):
+        seen.update(model=model, prompt=prompt, schema=schema)
+        return answer([
+            {"utility": "U2", "player": 1, "timing": "0 秒", "reason": "擋住視線"},
+            {"utility": "U9", "player": 2, "timing": "", "reason": "編造的道具"},
+            {"utility": "U2", "player": 3, "timing": "", "reason": "重複"},
+            {"utility": "U1", "player": 9, "timing": "", "reason": "玩家編號錯誤"},
+        ], missing=[{"type": "flash", "position": "A Main", "reason": "x"},
+                    {"type": "laser", "position": "?", "reason": "不存在的種類"}])
+
+    plan = coach.ask("快攻 A", "T", utils, "k", call=fake)
+    # 只給 AI 同陣營的道具；編造、重複的會被擋下
+    assert "守方煙" not in seen["prompt"]
+    assert seen["schema"]["properties"]["steps"]["items"]["properties"]["utility"]["enum"] == ["U1", "U2"]
+    assert [s["utility"]["id"] for s in plan["steps"]] == ["c", "a"]
+    assert plan["dropped"] == 2 and plan["steps"][1]["player"] is None
+    assert [m["type"] for m in plan["missing"]] == ["flash"]
+    assert "煙二" in coach.tactic_description(plan)
+
+    class ApiError(Exception):
+        def __init__(self, code, msg=""):
+            super().__init__(msg)
+            self.status_code = code
+
+    def failing(codes):
+        left = list(codes)
+
+        def call(api_key, model, prompt, schema):
+            seen["model"] = model
+            if left:
+                raise ApiError(*left.pop(0))
+            return answer([])
+        return call
+
+    # 額度用完會換下一個模型；全部失敗時給中文說明
+    assert coach.ask("q", "T", utils, "k", call=failing([(429,)]))["model"] == coach.MODELS[1]
+
+    def message(*args, **kw):
+        try:
+            coach.ask(*args, **kw)
+        except coach.CoachError as e:
+            return str(e)
+        raise AssertionError("應該要失敗")
+
+    assert "額度" in message("q", "T", utils, "k", call=failing([(429,), (429,)]))
+    assert "金鑰無效" in message("q", "T", utils, "k", call=failing([(400, "API key not valid")]))
+    assert "網路" in message("q", "T", utils, "k", call=failing([(None,)]))
+    assert "格式" in message("q", "T", utils, "k", call=lambda *a: "不是 JSON")
+    assert "格式" in message("q", "T", utils, "k", call=lambda *a: None)
+    assert "輸入問題" in message(" ", "T", utils, "k")
+    assert "金鑰" in message("q", "T", utils, "")
+    assert "CT" in message("q", "CT", [utils[0]], "k")
+
+
 if __name__ == "__main__":
+    test_coach()
     test_images()
     test_gamelog()
     test_getpos()

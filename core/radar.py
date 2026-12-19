@@ -52,7 +52,9 @@ def radar_image(cfg):
     if not path.exists():
         return None
     from PIL import Image
-    return Image.open(path)
+    image = Image.open(path)
+    image.load()          # 讀完就關檔，避免 Windows 上圖片檔被鎖住
+    return image
 
 
 @lru_cache(maxsize=4)
@@ -139,6 +141,31 @@ def cluster_landings(placed, radius=16):
         targets = [it["target"] for it in c["items"] if it.get("target")]
         c["label"] = targets[0] if targets else c["items"][0]["name"]
     return clusters
+
+
+def build_plan_figure(cfg, image, utils, height=520):
+    """戰術路線圖：每個道具畫出起點、落點與虛線，數字是投擲順序。沒有座標的道具會略過。"""
+    placed, _, _ = place(utils, cfg, radar_size(image))
+    by_id = {u["id"]: u for u in placed}
+    fig = build_figure(cfg, image, [], height=height)
+    for n, u in enumerate(utils, start=1):
+        p = by_id.get(u["id"])
+        if not p:
+            continue
+        has_throw = p["_tx"] is not None
+        if has_throw:
+            fig.add_trace(go.Scatter(
+                x=[p["_tx"], p["_lx"]], y=[p["_ty"], p["_ly"]], mode="lines+markers",
+                line=dict(color="#e5e7eb", width=2, dash="dot"),
+                marker=dict(size=[13, 0], color=SIDE_COLORS.get(p["side"], "#fff"),
+                            line=dict(width=2, color="#111")),
+                hoverinfo="skip"))
+        fig.add_trace(go.Scatter(
+            x=[p["_lx"]], y=[p["_ly"]], mode="markers+text", text=[str(n)],
+            textfont=dict(color="#111", size=13),
+            marker=dict(size=26, color=TYPE_COLORS[p["type"]], line=dict(width=2, color="#111")),
+            hovertext=[f"{n}. {p['name']}"], hoverinfo="text"))
+    return fig
 
 
 def build_figure(cfg, image, clusters, selected=None, selected_util=None, height=720,
